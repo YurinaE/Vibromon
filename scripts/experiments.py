@@ -189,6 +189,74 @@ def lr3(cfg, res, out, R):
     }
 
 
+def lr4(cfg, res, out, R):
+    from vibromon.crypto import DecryptionError
+    from vibromon.storage import Repository
+    db = f"{out}/vibromon.db"
+    if os.path.exists(db):
+        os.remove(db)
+    t0 = time.perf_counter()
+    repo = Repository(db, "Demo-passphrase-2026")
+    t_kdf = time.perf_counter() - t0
+    uid = repo.add_user("efimova", "student@example.com")
+    aid = repo.add_address("ул. Промышленная, 1", city="Таганрог", country="Россия",
+                           latitude=47.2036, longitude=38.9446, ip="192.168.0.10")
+    pid = repo.add_platform("Насосная станция №1", uid, aid)
+    sid = repo.add_sensor("Вибродатчик подшипника насоса", "vibration", "мм/с", pid)
+    run = repo.start_run(sid, cfg.variant, cfg.fs_hz, cfg.adc_bits, "FIR",
+                         f"taps={cfg.fir_taps};fc={cfg.cutoff}")
+    d = int(res.metrics["fir_delay_samples"])
+    m = len(res.t) - d   # последние d отсчётов ещё не прошли фильтр полностью
+    rows = [(i, float(res.t[i]), float(res.raw[i]), float(res.fir_aligned[i])) for i in range(m)]
+    t0 = time.perf_counter()
+    repo.save_measurements(run, rows)
+    t_save = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    back = repo.read_measurements(run)
+    t_read = time.perf_counter() - t0
+    max_diff = max(max(abs(a[2] - b[2]), abs(a[3] - b[3])) for a, b in zip(rows, back))
+    repo.close()
+
+    con = sqlite3.connect(db)
+    tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+    counts = {tname: con.execute(f"SELECT COUNT(*) FROM {tname}").fetchone()[0] for tname in tables}
+    sample = [(r[0], r[1], round(r[2], 2), r[3].hex()[:40], len(r[3]))
+              for r in con.execute("SELECT id, seq, t_s, value_enc FROM measurements ORDER BY id LIMIT 4")]
+    join = con.execute("""
+        SELECT u.username, p.name, a.city, s.name, s.uuid, r.id, r.n_samples, r.fs_hz, r.adc_bits
+        FROM measurements m JOIN acquisition_runs r ON m.run_id = r.id
+        JOIN sensors s ON r.sensor_id = s.id JOIN platforms p ON s.platform_id = p.id
+        JOIN users u ON p.owner_id = u.id LEFT JOIN addresses a ON p.address_id = a.id
+        LIMIT 1""").fetchone()
+    file_bytes = open(db, "rb").read()
+    import struct
+    leaked = sum(struct.pack("<d", r[3]) in file_bytes for r in rows[:50])
+    # подмена шифртекста
+    con.execute("UPDATE measurements SET value_enc = (SELECT value_enc FROM measurements WHERE seq = 1) WHERE seq = 0")
+    con.commit(); con.close()
+    repo = Repository(db, "Demo-passphrase-2026")
+    try:
+        repo.read_measurements(run); tamper = "не обнаружена"
+    except DecryptionError as e:
+        tamper = f"DecryptionError: {e}"
+    repo.close()
+    try:
+        Repository(db, "wrong"); wrong = "принят"
+    except DecryptionError as e:
+        wrong = f"DecryptionError: {e}"
+
+    tb = np.array([b[1] for b in back]); rb = np.array([b[2] for b in back]); vb = np.array([b[3] for b in back])
+    plots.line_plot(f"{out}/01_from_db.png", "Сигнал, прочитанный из БД и расшифрованный", tb,
+                    [(rb, "raw_enc → до обработки", GRAY, 1.0), (vb, "value_enc → после КИХ-фильтра", C3, 1.8)],
+                    xlim=(0, 20))
+    R["lr4"] = {
+        "tables": counts, "sample": sample, "join": list(join), "t_kdf_ms": t_kdf * 1e3,
+        "t_save_ms": t_save * 1e3, "t_read_ms": t_read * 1e3, "n_rows": len(rows), "max_diff": max_diff,
+        "plaintext_found_in_file": int(leaked), "tamper": tamper, "wrong_pass": wrong,
+        "db_size_kb": os.path.getsize(db) / 1024, "blob_len": sample[0][4],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", type=int, default=3)

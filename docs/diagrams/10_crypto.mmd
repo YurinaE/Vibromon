@@ -1,0 +1,10 @@
+flowchart LR
+  P["Парольная фраза<br/>(ввод при запуске или<br/>переменная окружения)"] --> KDF["scrypt<br/>N = 2^14, r = 8, p = 1"]
+  SALT[("соль 16 байт<br/>crypto_meta")] --> KDF
+  KDF --> K["Ключ 256 бит<br/>(только в памяти)"]
+  V["Значение float64<br/>8 байт"] --> GCM["AES-256-GCM"]
+  K --> GCM
+  NON["Случайный nonce<br/>12 байт"] --> GCM
+  AAD["AAD: uuid датчика |<br/>сессия | номер | поле"] --> GCM
+  GCM --> BLOB["BLOB 36 байт:<br/>nonce ‖ шифртекст ‖ тег"]
+  BLOB --> DB[("measurements<br/>raw_enc / value_enc")]
