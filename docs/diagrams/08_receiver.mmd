@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph SRC["Источник: математическая модель датчика"]
+    direction LR
+    G["Генератор гармоник<br/>A = (2; 1,5; 0,75) мм/с<br/>F = (0,5; 0,7; 2,4) Гц"] --> SUM(("Σ"))
+    N["Генератор шума<br/>σ = 0,425 мм/с"] --> SUM
+    SUM --> NP["Нормирующий<br/>преобразователь<br/>k = 0,239 В/(мм/с)"]
+    NP --> ADC["АЦП<br/>12 бит, 3,3 В"]
+  end
+  subgraph RX["Блок приёма данных (Acquirer)"]
+    direction LR
+    CLK["Часы<br/>SimulatedClock /<br/>RealClock"] --> SCH["Расписание опроса<br/>t_n = t0 + n/fs"]
+    SCH --> RD["Опрос АЦП,<br/>пересчёт код → мм/с"]
+  end
+  ADC --> RD
+  RD -->|"Sample(seq, t, code, value)"| BUF["Кольцевой буфер<br/>RingBuffer"]
+  BUF -->|"pop_all()"| PRE["Блок предварительной<br/>обработки"]
