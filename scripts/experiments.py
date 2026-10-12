@@ -1,4 +1,4 @@
-"""Эксперименты для отчётов (по функции на работу): графики в out/lrN/, числа в out/results.json.
+"""Эксперименты для отчётов ЛР 2–4: графики в out/lrN/, числа в out/results.json.
 
 Запуск:  python scripts/experiments.py --variant 3
 """
@@ -92,6 +92,100 @@ def lr2(cfg, res, out, R):
         "rt_buffer_capacity": 64, "dropped": res.dropped,
         "first_samples": [(int(i), round(float(tt), 2), int(c), round(float(v), 4))
                           for i, tt, c, v in zip(range(8), res.t, res.codes, res.raw)],
+    }
+
+
+def lr3(cfg, res, out, R):
+    sensor, cond = build_sensor(cfg)
+    t_fine = np.arange(0, 3, 0.001)
+    x_fine = sensor.clean(t_fine)
+    t_s = ADC.sample_times(cfg.fs_hz, 3)
+    x_s = sensor.clean(t_s)
+    fig, ax = plt.subplots()
+    ax.plot(t_fine, x_fine, color=C1, label="аналоговый сигнал")
+    ax.vlines(t_s, 0, x_s, color=C2, lw=1)
+    ax.plot(t_s, x_s, "o", color=C2, ms=4, label=f"отсчёты, fs = {cfg.fs_hz:g} Гц")
+    ax.set_title("Дискретизация по времени", loc="left")
+    ax.set_xlabel("Время, с"); ax.set_ylabel("Виброскорость, мм/с")
+    ax.legend(loc="upper right", ncol=2)
+    plots.save(fig, f"{out}/01_sampling.png")
+
+    # квантование: грубый 4-битный АЦП, чтобы ступеньки были видны
+    adc4 = ADC(4, cfg.v_ref)
+    v = cond.to_volts(x_fine)
+    q4 = cond.to_units(adc4.code_to_volts(adc4.quantize(v)))
+    fig, ax = plt.subplots()
+    ax.plot(t_fine, x_fine, color=C1, label="аналоговый сигнал")
+    ax.plot(t_fine, q4, color=C2, lw=1.4, label="после квантования, 4 бита")
+    ax.set_title("Квантование по уровню (для наглядности — 4-битный АЦП, 16 уровней)", loc="left")
+    ax.set_xlabel("Время, с"); ax.set_ylabel("Виброскорость, мм/с")
+    ax.legend(loc="upper right", ncol=2)
+    plots.save(fig, f"{out}/02_quantization.png")
+
+    # ОСШ квантования от разрядности
+    t_long = ADC.sample_times(cfg.fs_hz, 200)
+    xc = sensor.clean(t_long)
+    rows = []
+    for bits in range(4, 17, 2):
+        adc = ADC(bits, cfg.v_ref)
+        xq = cond.to_units(adc.code_to_volts(adc.quantize(cond.to_volts(xc))))
+        e = xq - xc
+        snr = 10 * np.log10(np.mean(xc ** 2) / np.mean(e ** 2))
+        rows.append((bits, float(snr), adc.theoretical_snr_db(), float(adc.lsb * 1e3),
+                     float(np.max(np.abs(e))), float(adc.lsb / cond.gain / 2)))
+    fig, ax = plt.subplots()
+    ax.plot([r[0] for r in rows], [r[1] for r in rows], color=C2, marker="o", ms=5, label="измерено на модели")
+    ax.plot([r[0] for r in rows], [r[2] for r in rows], color=C1, ls="--", label="теория: 6,02·N + 1,76 дБ")
+    ax.set_title("Отношение сигнал/шум квантования", loc="left")
+    ax.set_xlabel("Разрядность АЦП N, бит"); ax.set_ylabel("ОСШ, дБ")
+    ax.legend(loc="upper left")
+    plots.save(fig, f"{out}/03_snr_bits.png")
+
+    # наложение спектров при fs < 2*Fmax
+    fk = cfg.f_max
+    fs_bad = 3.0
+    alias = abs(fk - round(fk / fs_bad) * fs_bad)
+    tb = np.arange(0, 5, 1 / fs_bad)
+    fig, ax = plt.subplots()
+    t5 = np.arange(0, 5, 0.001)
+    ax.plot(t5, np.sin(2 * np.pi * fk * t5), color=C1, lw=1.2, label=f"гармоника {ru(fk)} Гц")
+    ax.plot(t5, np.sin(2 * np.pi * (fk - round(fk / fs_bad) * fs_bad) * t5),
+            color=C2, lw=1.8, ls="--", label=f"что «видит» АЦП: {ru(round(alias, 3))} Гц")
+    ax.plot(tb, np.sin(2 * np.pi * fk * tb), "o", color=plots.INK, ms=5, label=f"отсчёты, fs = {fs_bad:g} Гц")
+    ax.set_title(f"Наложение спектров: fs = {ru(fs_bad)} Гц < 2·{ru(fk)} Гц", loc="left")
+    ax.set_xlabel("Время, с"); ax.set_ylabel("Амплитуда")
+    ax.legend(loc="upper right", ncol=3, fontsize=8)
+    ax.set_ylim(-1.35, 1.6)
+    plots.save(fig, f"{out}/04_aliasing.png")
+
+    # спектр до/после фильтра
+    def spectrum(x):
+        w = np.hanning(len(x))
+        X = np.abs(np.fft.rfft((x - np.mean(x)) * w)) * 2 / np.sum(w)
+        return np.fft.rfftfreq(len(x), 1 / cfg.fs_hz), X
+    f1, X1 = spectrum(res.raw)
+    f2, X2 = spectrum(res.fir)
+    fig, ax = plt.subplots()
+    ax.plot(f1, X1, color=GRAY, lw=1.0, label="до обработки")
+    ax.plot(f2, X2, color=C3, lw=1.6, label="после КИХ-фильтра")
+    ax.set_yscale("log"); ax.set_ylim(1e-6, 5)
+    ax.set_title("Амплитудный спектр сигнала", loc="left")
+    ax.set_xlabel("Частота, Гц"); ax.set_ylabel("Амплитуда, мм/с")
+    ax.legend(loc="upper right", ncol=2)
+    plots.save(fig, f"{out}/05_spectrum.png")
+    peaks = []
+    for fk_ in cfg.frequencies:
+        i = int(np.argmin(np.abs(f1 - fk_)))
+        peaks.append((fk_, float(X1[i]), float(X2[i])))
+    hf = f1 > 1.4 * cfg.f_max + 1
+    noise_db = 20 * np.log10(np.mean(X2[hf]) / np.mean(X1[hf]))
+
+    adc = ADC(cfg.adc_bits, cfg.v_ref)
+    R["lr3"] = {
+        "snr_rows": rows, "alias_hz": alias, "fs_bad": fs_bad,
+        "lsb_mv": adc.lsb * 1e3, "lsb_mm_s": adc.lsb / cond.gain, "gain_v_per_mm_s": cond.gain,
+        "levels": adc.levels, "peaks": peaks, "hf_noise_reduction_db": float(noise_db),
+        "nyquist": cfg.fs_hz / 2, "codes_minmax": [int(res.codes.min()), int(res.codes.max())],
     }
 
 
