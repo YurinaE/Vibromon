@@ -1,0 +1,72 @@
+// Схема БД системы мониторинга вибрации. Открыть: https://dbdiagram.io (Import -> DBML)
+Project vibromon { database_type: 'SQLite' }
+
+Table users {
+  id int [pk]
+  username varchar [not null]
+  email varchar [not null, unique]
+  created datetime [not null]
+  active boolean [not null, default: true]
+}
+
+Table addresses {
+  id int [pk]
+  line_1 varchar [not null]
+  line_2 varchar
+  city varchar
+  country varchar
+  latitude float
+  longitude float
+  ip varchar
+}
+
+Table platforms {
+  id int [pk]
+  name varchar [not null]
+  created datetime [not null]
+  owner_id int [not null, ref: > users.id]
+  address_id int [unique, ref: - addresses.id]
+}
+
+Table sensors {
+  id int [pk]
+  name varchar [not null]
+  uuid varchar [not null, unique]
+  kind varchar [not null]
+  unit varchar [not null]
+  created datetime [not null]
+  platform_id int [not null, ref: > platforms.id]
+}
+
+Table acquisition_runs {
+  id int [pk]
+  sensor_id int [not null, ref: > sensors.id]
+  started datetime [not null]
+  variant int [not null]
+  fs_hz float [not null]
+  adc_bits int [not null]
+  filter_type varchar [not null]
+  filter_param varchar [not null]
+  n_samples int [not null, default: 0]
+}
+
+Table measurements {
+  id int [pk]
+  run_id int [not null, ref: > acquisition_runs.id]
+  seq int [not null]
+  t_s float [not null]
+  created datetime [not null]
+  raw_enc blob [not null, note: 'AES-256-GCM: nonce || ciphertext || tag']
+  value_enc blob [not null, note: 'AES-256-GCM: nonce || ciphertext || tag']
+  indexes { (run_id, seq) [unique] }
+}
+
+Table crypto_meta {
+  id int [pk, note: 'всегда 1']
+  kdf varchar [not null]
+  salt blob [not null]
+  n int [not null]
+  r int [not null]
+  p int [not null]
+  key_check blob [not null]
+}

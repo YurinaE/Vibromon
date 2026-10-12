@@ -1,0 +1,16 @@
+flowchart TD
+  T(["Таймер: t_n = t0 + n / fs"]) -->|"момент опроса t_n"| R["read(t_n): x = ΣAk·sin(2π·Fk·t_n) + шум"]
+  R -->|"x, мм/с"| V["to_volts(x): U = 1,65 + k·x"]
+  V -->|"U, В"| Q["quantize(U): code = round(U / LSB)"]
+  Q -->|"code 0…4095"| C["to_units(code): обратный пересчёт в мм/с"]
+  C -->|"Sample(seq, t, code, value)"| B["RingBuffer.push()"]
+  B -->|"пакет отсчётов"| F1["EMA: y = α·x + (1−α)·y_prev"]
+  B -->|"пакет отсчётов"| F2["КИХ: y_n = Σ B_j · x_(n−j)"]
+  F1 --> M["Оценка качества: СКО от эталона"]
+  F2 --> M
+  F2 -->|"обработанные значения"| E["encrypt_float(): AES-GCM,<br/>AAD = uuid|сессия|номер"]
+  B -->|"сырые значения"| E
+  E -->|"nonce ‖ шифртекст ‖ тег"| S["save_measurements(): INSERT одной транзакцией"]
+  S --> D[("SQLite")]
+  D -->|"SELECT"| G["read_measurements(): расшифровка + проверка тега"]
+  G --> P["Графики / отчёт"]

@@ -1,0 +1,31 @@
+digraph UC {
+  graph [rankdir=LR, fontname="Liberation Serif", bgcolor="white", nodesep=0.25, ranksep=0.9, pad=0.2];
+  node  [fontname="Liberation Serif", fontsize=13];
+  edge  [fontname="Liberation Serif", fontsize=11, color="#222222", arrowhead=none];
+  op [shape=plaintext, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD FIXEDSIZE="TRUE" WIDTH="40" HEIGHT="55"><IMG SRC="actor.png" SCALE="TRUE"/></TD></TR><TR><TD>Оператор</TD></TR></TABLE>>];
+  eng [shape=plaintext, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD FIXEDSIZE="TRUE" WIDTH="40" HEIGHT="55"><IMG SRC="actor.png" SCALE="TRUE"/></TD></TR><TR><TD>Инженер-наладчик</TD></TR></TABLE>>];
+  adm [shape=plaintext, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD FIXEDSIZE="TRUE" WIDTH="40" HEIGHT="55"><IMG SRC="actor.png" SCALE="TRUE"/></TD></TR><TR><TD>Администратор</TD></TR></TABLE>>];
+  dev [shape=box, style=rounded, label="«устройство»\nДатчик + АЦП"];
+  subgraph cluster_sys {
+    label="Система мониторинга вибрации"; fontsize=14; style=rounded; color="#555555";
+    node [shape=ellipse, style=solid, width=2.6];
+    uc1 [label="Просмотреть графики\nвибрации"];
+    uc2 [label="Получить отчёт\nпо сессии записи"];
+    uc3 [label="Запустить сессию\nзаписи"];
+    uc4 [label="Настроить параметры\n(fs, разрядность, фильтр)"];
+    uc5 [label="Подобрать N для EMA\nпо истории"];
+    uc6 [label="Принять и оцифровать\nсигнал"];
+    uc7 [label="Обработать сигнал\n(EMA / КИХ)"];
+    uc8 [label="Зашифровать и\nсохранить в БД"];
+    uc9 [label="Управлять пользователями,\nплощадками, датчиками"];
+    uc10 [label="Сменить парольную\nфразу БД"];
+    {rank=same; uc6; uc7; uc8}
+  }
+  op -> uc1; op -> uc2; op -> uc3;
+  eng -> uc3; eng -> uc4; eng -> uc5; eng -> uc1;
+  adm -> uc9; adm -> uc10;
+  uc3 -> uc6 [style=dashed, arrowhead=vee, label="«include»"];
+  uc6 -> uc7 [style=dashed, arrowhead=vee, xlabel="«include» ", constraint=false];
+  uc7 -> uc8 [style=dashed, arrowhead=vee, xlabel="«include» ", constraint=false];
+  uc6 -> dev;
+}

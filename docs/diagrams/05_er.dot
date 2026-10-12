@@ -1,0 +1,66 @@
+digraph ER {
+  graph [rankdir=TB, nodesep=0.6, ranksep=0.55, fontname="Liberation Serif", bgcolor="white", pad=0.2];
+  node  [shape=plaintext, fontname="Liberation Serif", fontsize=13];
+  edge  [fontname="Liberation Serif", fontsize=12, color="#222222", arrowsize=0.8];
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>users</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT" PORT="id">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">username</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">email UK</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">created</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">active</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
+  addresses [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>addresses</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT" PORT="id">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">line_1, line_2</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">city, country</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">latitude, longitude</TD><TD ALIGN="LEFT">REAL</TD></TR>
+    <TR><TD ALIGN="LEFT">ip</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
+  platforms [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>platforms</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT" PORT="id">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">created</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="owner">owner_id FK</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="addr">address_id FK, UK</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
+  sensors [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>sensors</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT" PORT="id">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">uuid UK</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">kind, unit</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">created</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="plat">platform_id FK</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
+  runs [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>acquisition_runs</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT" PORT="id">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="sensor">sensor_id FK</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">started</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">variant, adc_bits</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">fs_hz</TD><TD ALIGN="LEFT">REAL</TD></TR>
+    <TR><TD ALIGN="LEFT">filter_type, filter_param</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">n_samples</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
+  meas [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>measurements</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="run">run_id FK</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">seq (UK с run_id)</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">t_s</TD><TD ALIGN="LEFT">REAL</TD></TR>
+    <TR><TD ALIGN="LEFT">created</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">raw_enc</TD><TD ALIGN="LEFT">BLOB</TD></TR>
+    <TR><TD ALIGN="LEFT">value_enc</TD><TD ALIGN="LEFT">BLOB</TD></TR></TABLE>>];
+  meta [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#e8e8e8" COLSPAN="2"><B>crypto_meta</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>id</B> PK (=1)</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">kdf</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+    <TR><TD ALIGN="LEFT">salt</TD><TD ALIGN="LEFT">BLOB</TD></TR>
+    <TR><TD ALIGN="LEFT">n, r, p</TD><TD ALIGN="LEFT">INTEGER</TD></TR>
+    <TR><TD ALIGN="LEFT">key_check</TD><TD ALIGN="LEFT">BLOB</TD></TR></TABLE>>];
+  users -> platforms [dir=both, arrowtail=tee, arrowhead=crow, label="1 : N"];
+  addresses -> platforms [dir=both, arrowtail=tee, arrowhead=tee, label="1 : 1"];
+  platforms -> sensors [dir=both, arrowtail=tee, arrowhead=crow, label="1 : N"];
+  sensors -> runs [dir=both, arrowtail=tee, arrowhead=crow, label="1 : N"];
+  runs -> meas [dir=both, arrowtail=tee, arrowhead=crow, label="1 : N"];
+  {rank=same; users; addresses; meta}
+  {rank=same; platforms}
+}

@@ -1,0 +1,29 @@
+sequenceDiagram
+  autonumber
+  actor O as Оператор
+  participant M as main.py
+  participant A as Acquirer
+  participant S as Датчик + АЦП
+  participant B as RingBuffer
+  participant F as Фильтр (КИХ)
+  participant R as Repository
+  participant D as SQLite
+  O->>M: запуск (вариант, fs, пароль)
+  M->>A: run(n)
+  loop каждые 1/fs секунд
+    A->>S: read(t_n), quantize()
+    S-->>A: code, value
+    A->>B: push(Sample)
+  end
+  M->>B: pop_all()
+  B-->>M: отсчёты
+  M->>F: apply(отсчёты)
+  F-->>M: отфильтрованный сигнал
+  M->>R: save_measurements()
+  R->>R: encrypt_float() для каждого значения
+  R->>D: INSERT (одна транзакция)
+  M->>R: read_measurements()
+  R->>D: SELECT
+  D-->>R: шифртексты
+  R-->>M: расшифрованные значения
+  M-->>O: результат, графики

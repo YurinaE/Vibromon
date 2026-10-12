@@ -1,0 +1,70 @@
+classDiagram
+  direction LR
+  class SystemConfig {
+    +int variant
+    +float fs_hz
+    +int adc_bits
+    +float duration_s
+    +amplitudes()
+    +frequencies()
+  }
+  class HarmonicVibrationSensor {
+    +ndarray A
+    +ndarray F
+    +float noise_std
+    +clean(t) ndarray
+    +read(t) ndarray
+  }
+  class SignalConditioner {
+    +float gain
+    +float offset
+    +to_volts(x)
+    +to_units(v)
+  }
+  class ADC {
+    +int bits
+    +float lsb
+    +quantize(volts) int
+    +code_to_volts(code)
+  }
+  class RingBuffer {
+    +int capacity
+    +int dropped
+    +push(sample)
+    +pop_all() list
+  }
+  class Acquirer {
+    +float fs
+    +run(n_samples)
+    +max_jitter()
+  }
+  class EMA {
+    +int n
+    +float alpha
+    +apply(x)
+  }
+  class FIRFilter {
+    +ndarray b
+    +apply(x)
+    +frequency_response(fs)
+  }
+  class ValueCipher {
+    +encrypt_float(v, aad) bytes
+    +decrypt_float(blob, aad) float
+  }
+  class Repository {
+    +add_user()
+    +add_platform()
+    +add_sensor()
+    +start_run()
+    +save_measurements(run_id, rows)
+    +read_measurements(run_id)
+  }
+  Acquirer --> HarmonicVibrationSensor : опрашивает
+  Acquirer --> SignalConditioner
+  Acquirer --> ADC
+  Acquirer --> RingBuffer : пишет
+  Repository *-- ValueCipher
+  SystemConfig <.. Acquirer
+  EMA ..> RingBuffer : читает
+  FIRFilter ..> RingBuffer : читает
