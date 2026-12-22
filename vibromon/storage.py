@@ -97,7 +97,11 @@ class Repository:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
-        self.cipher = self._init_crypto(passphrase)
+        try:
+            self.cipher = self._init_crypto(passphrase)
+        except BaseException:
+            self.conn.close()      # неверный пароль: файл БД не должен оставаться открытым
+            raise
 
     # --- ключ ---------------------------------------------------------
     def _init_crypto(self, passphrase):

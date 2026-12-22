@@ -23,6 +23,8 @@
 | `scripts/experiments.py` | эксперименты и графики для отчётов | 2–4 |
 | `vibromon/crypto.py` | AES-256-GCM, ключ из пароля через scrypt | 4 |
 | `vibromon/storage.py` | схема SQLite и слой доступа к данным | 4 |
+| `main.py` | консольная программа: полный цикл работы системы | 2–4 |
+| `gui.py` | графическое окно: вариант, пароль, кнопка «Запустить», графики и записи из БД | 4 |
 | `tests/` | модульные тесты (pytest), по файлу на работу | 2–4 |
 
 ## Запуск
@@ -31,6 +33,7 @@
 pip install -r requirements.txt
 python -m pytest -q                                   # 17 тестов
 python main.py --variant 3                            # спросит парольную фразу БД (не короче 8 символов)
+python gui.py                                         # то же в графическом окне
 python scripts/experiments.py --variant 3             # графики в out/
 ```
 
@@ -39,6 +42,6 @@ python scripts/experiments.py --variant 3             # графики в out/
 ## Публикация на GitHub
 
 ```bash
-git remote add origin https://github.com/<логин>/vibromon.git
+git remote add origin https://github.com/YurinaE/Vibromon.git
 git push -u origin main --tags
 ```
