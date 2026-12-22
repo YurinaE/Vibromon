@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from vibromon.crypto import DecryptionError
+from vibromon.crypto import DecryptionError, check_passphrase
 from vibromon.storage import Repository
 
 
@@ -48,3 +48,9 @@ def test_foreign_keys_enforced(tmp_path):
     repo = Repository(str(tmp_path / "t.db"), "pass")
     with pytest.raises(sqlite3.IntegrityError):
         repo.add_sensor("s", "vibration", "мм/с", platform_id=999)
+
+
+def test_short_passphrase_rejected():
+    with pytest.raises(ValueError):
+        check_passphrase("1234567")          # 7 символов — слишком коротко
+    check_passphrase("Vibro-2026")           # 10 символов — допустимо

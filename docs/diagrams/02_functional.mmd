@@ -8,7 +8,7 @@ flowchart TD
   B -->|"пакет отсчётов"| F2["КИХ: y_n = Σ B_j · x_(n−j)"]
   F1 --> M["Оценка качества: СКО от эталона"]
   F2 --> M
-  F2 -->|"обработанные значения"| E["encrypt_float(): AES-GCM,<br/>AAD = uuid|сессия|номер"]
+  F2 -->|"обработанные значения"| E["encrypt_float(): AES-GCM,<br/>AAD = uuid|сессия|номер|поле"]
   B -->|"сырые значения"| E
   E -->|"nonce ‖ шифртекст ‖ тег"| S["save_measurements(): INSERT одной транзакцией"]
   S --> D[("SQLite")]

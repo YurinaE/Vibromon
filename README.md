@@ -16,7 +16,8 @@
 | `vibromon/sensor.py` | модель датчика и нормирующего преобразователя | 2 |
 | `vibromon/adc.py` | модель АЦП: квантование (ЛР 2), дискретизация и ОСШ (ЛР 3) | 2, 3 |
 | `vibromon/buffer.py` | кольцевой буфер отсчётов | 2 |
-| `vibromon/acquisition.py` | приём данных и синхронизация выборки | 2 |
+| `vibromon/config.py` | параметры системы, таблица вариантов, проверка параметров | 2, 3 |
+| `vibromon/acquisition.py` | приём данных, синхронизация выборки, пакетная выдача из буфера | 2, 3 |
 | `vibromon/filters.py` | EMA, SMA, КИХ-фильтр, подбор N | 2 |
 | `vibromon/pipeline.py`, `vibromon/plots.py` | конвейер обработки и графики | 2 |
 | `scripts/experiments.py` | эксперименты и графики для отчётов | 2–4 |
@@ -28,8 +29,8 @@
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                                   # 14 тестов
-python main.py --variant 3                            # спросит парольную фразу БД
+python -m pytest -q                                   # 17 тестов
+python main.py --variant 3                            # спросит парольную фразу БД (не короче 8 символов)
 python scripts/experiments.py --variant 3             # графики в out/
 ```
 

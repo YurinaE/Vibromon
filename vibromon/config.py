@@ -5,6 +5,7 @@
 повторяется дважды, хотя в тексте ЛР № 1 для того же набора амплитуд
 используется 0.05. Считаем это опечаткой и берём (0.05, 0.1, 0.4).
 """
+import math
 from dataclasses import dataclass, field
 
 VARIANTS = {
@@ -16,6 +17,7 @@ VARIANTS = {
 }
 
 DEFAULT_VARIANT = 3
+MAX_SAMPLES = 1_000_000          # защита от случайного ввода огромных fs или длительности
 
 
 @dataclass
@@ -31,6 +33,7 @@ class SystemConfig:
     duration_s: float = 40.0
     # Буфер
     buffer_size: int = 1024
+    batch_size: int = 32             # обработка забирает отсчёты из буфера пакетами по 32 (1,6 с)
     # Предобработка
     ema_n: int = 0                   # 0 — подобрать экспериментально
     fir_taps: int = 31
@@ -59,3 +62,30 @@ class SystemConfig:
     @property
     def cutoff(self):
         return self.fir_cutoff_hz or round(1.4 * self.f_max, 3)
+
+    def validate(self):
+        """Проверка параметров перед запуском. Возвращает список ошибок (пустой — всё в порядке)."""
+        errors = []
+        if not (math.isfinite(self.fs_hz) and self.fs_hz > 0):
+            return [f"частота дискретизации должна быть положительным числом (задано {self.fs_hz:g})."]
+        if not (math.isfinite(self.duration_s) and self.duration_s > 0):
+            return [f"длительность записи должна быть положительным числом (задано {self.duration_s:g})."]
+        if not self.nyquist_ok:
+            # остальные проверки зависят от fs и при неверной fs только запутают
+            return [f"fs = {self.fs_hz:g} Гц не больше 2·Fmax = {2 * self.f_max:g} Гц — "
+                    "возникнет наложение спектров. Увеличьте частоту дискретизации (--fs)."]
+        if self.cutoff >= self.fs_hz / 2:
+            errors.append(f"частота среза КИХ-фильтра {self.cutoff:g} Гц не меньше fs/2 = {self.fs_hz / 2:g} Гц — "
+                          f"фильтр нельзя построить. Нужна fs > {2 * self.cutoff:g} Гц.")
+        if not 1 <= self.adc_bits <= 24:
+            errors.append(f"разрядность АЦП {self.adc_bits} вне диапазона 1…24 бит.")
+        min_n = 4 * self.fir_taps
+        n = round(self.duration_s * self.fs_hz)          # столько отсчётов будет принято
+        if n < min_n:
+            errors.append(f"запись слишком короткая: нужно не меньше {min_n} отсчётов "
+                          f"(4 длины КИХ-фильтра), т. е. не меньше {min_n / self.fs_hz:.1f} с при fs = {self.fs_hz:g} Гц.")
+        if n > MAX_SAMPLES:
+            errors.append(f"слишком много отсчётов ({n}); допускается не больше {MAX_SAMPLES}.")
+        if self.batch_size < 1 or self.batch_size > self.buffer_size:
+            errors.append("размер пакета должен быть от 1 до ёмкости буфера.")
+        return errors

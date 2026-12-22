@@ -1,0 +1,24 @@
+digraph HW {
+  graph [rankdir=TB, fontname="Liberation Serif", bgcolor="white", nodesep=0.35, ranksep=0.45, pad=0.15];
+  node  [shape=box, fontname="Liberation Serif", fontsize=14, color="#222222", margin="0.12,0.06"];
+  edge  [color="#222222", arrowsize=0.7];
+  S   [label="Датчик\nвиброскорости\n(пьезоэлектрический)"];
+  AMP [label="Нормирующий\nусилитель со\nсмещением 1,65 В"];
+  AAF [label="Антиалиасинговый\nФНЧ"];
+  subgraph cluster_mcu {
+    label="Микроконтроллер (модель STM32)"; labeljust=l; fontname="Liberation Serif"; fontsize=14; style=rounded; color="#777777";
+    TIM [label="Таймер TIM:\nзапуск каждые 50 мс\n(fs = 20 Гц)"];
+    ADC [label="АЦП\nпоследовательного\nприближения, 12 бит"];
+    DMA [label="DMA →\nкольцевой буфер\nв ОЗУ"];
+    FW  [label="Прошивка:\nEMA / КИХ"];
+    {rank=same; TIM; ADC; DMA; FW}
+    TIM -> ADC; ADC -> DMA; DMA -> FW;
+  }
+  UART [label="UART / USB-CDC"];
+  PC   [label="ПК: приём, шифрование,\nхранение (ЛР 4)"];
+  {rank=same; S; AMP; AAF}
+  {rank=same; UART; PC}
+  S -> AMP -> AAF;
+  AAF -> ADC;
+  FW -> UART; UART -> PC;
+}

@@ -17,7 +17,7 @@ from vibromon import plots  # noqa: E402
 from vibromon.acquisition import Acquirer, RealClock  # noqa: E402
 from vibromon.adc import ADC  # noqa: E402
 from vibromon.buffer import RingBuffer  # noqa: E402
-from vibromon.config import SystemConfig  # noqa: E402
+from vibromon.config import VARIANTS, SystemConfig  # noqa: E402
 from vibromon.filters import EMA, FIRFilter, rmse  # noqa: E402
 from vibromon.pipeline import acquire_and_process, build_sensor  # noqa: E402
 from vibromon.plots import C1, C2, C3, GRAY, plt  # noqa: E402
@@ -62,7 +62,7 @@ def lr2(cfg, res, out, R):
                     [(res.raw, "до обработки", GRAY, 1.0),
                      (res.fir_aligned, "после КИХ-фильтра (с учётом задержки)", C3, 1.8),
                      (res.clean, "эталон", C1, 1.2)], xlim=WIN)
-    plots.line_plot(f"{out}/05b_fir_delay.png", f"Выход КИХ-фильтра в реальном времени: задержка {ru(res.metrics['fir_delay_s'])} с", t,
+    plots.line_plot(f"{out}/05b_fir_delay.png", f"Выход КИХ-фильтра без компенсации задержки: задержка {ru(res.metrics['fir_delay_s'])} с", t,
                     [(res.fir, "выход фильтра y_n", C3, 1.8), (res.clean, "эталон", C1, 1.2)], xlim=(0, 5))
     f, h = FIRFilter(res.fir_coeffs).frequency_response(cfg.fs_hz)
     fig, ax = plt.subplots()
@@ -143,7 +143,7 @@ def lr3(cfg, res, out, R):
 
     # наложение спектров при fs < 2*Fmax
     fk = cfg.f_max
-    fs_bad = 3.0
+    fs_bad = round(1.25 * fk, 3)          # заведомо меньше 2·Fmax (для варианта 3 — 3 Гц)
     alias = abs(fk - round(fk / fs_bad) * fs_bad)
     tb = np.arange(0, 5, 1 / fs_bad)
     fig, ax = plt.subplots()
@@ -153,7 +153,7 @@ def lr3(cfg, res, out, R):
             color=C2, lw=1.8, ls="--", label=f"что «видит» АЦП: {ru(round(alias, 3))} Гц")
     ax.plot(tb, np.sin(2 * np.pi * fk * tb), "o", color=plots.INK, ms=5, label=f"отсчёты, fs = {fs_bad:g} Гц")
     ax.set_title(f"Наложение спектров: fs = {ru(fs_bad)} Гц < 2·{ru(fk)} Гц", loc="left")
-    ax.set_xlabel("Время, с"); ax.set_ylabel("Амплитуда")
+    ax.set_xlabel("Время, с"); ax.set_ylabel("Амплитуда, отн. ед.")
     ax.legend(loc="upper right", ncol=3, fontsize=8)
     ax.set_ylim(-1.35, 1.6)
     plots.save(fig, f"{out}/04_aliasing.png")
@@ -196,7 +196,7 @@ def lr4(cfg, res, out, R):
     if os.path.exists(db):
         os.remove(db)
     t0 = time.perf_counter()
-    repo = Repository(db, "Demo-passphrase-2026")
+    repo = Repository(db, "Demo-passphrase-2026")   # учебный пароль для автоматического построения графиков
     t_kdf = time.perf_counter() - t0
     uid = repo.add_user("efimova", "student@example.com")
     aid = repo.add_address("ул. Промышленная, 1", city="Таганрог", country="Россия",
@@ -234,7 +234,7 @@ def lr4(cfg, res, out, R):
     # подмена шифртекста
     con.execute("UPDATE measurements SET value_enc = (SELECT value_enc FROM measurements WHERE seq = 1) WHERE seq = 0")
     con.commit(); con.close()
-    repo = Repository(db, "Demo-passphrase-2026")
+    repo = Repository(db, "Demo-passphrase-2026")   # учебный пароль для автоматического построения графиков
     try:
         repo.read_measurements(run); tamper = "не обнаружена"
     except DecryptionError as e:
@@ -259,7 +259,7 @@ def lr4(cfg, res, out, R):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", type=int, default=3)
+    ap.add_argument("--variant", type=int, default=3, choices=sorted(VARIANTS))
     ap.add_argument("--out", default="out")
     a = ap.parse_args()
     cfg = SystemConfig(variant=a.variant)
@@ -267,9 +267,7 @@ def main():
     R = {"variant": cfg.variant, "A": cfg.amplitudes, "F": cfg.frequencies, "fs": cfg.fs_hz,
          "bits": cfg.adc_bits, "duration": cfg.duration_s, "noise_rel": cfg.noise_rel}
     for name in ("lr2", "lr3", "lr4"):
-        fn = globals().get(name)
-        if fn is None:          # эксперименты следующих работ ещё не добавлены
-            continue
+        fn = globals()[name]
         os.makedirs(f"{a.out}/{name}", exist_ok=True)
         fn(cfg, res, f"{a.out}/{name}", R)
     with open(f"{a.out}/results.json", "w", encoding="utf-8") as fh:

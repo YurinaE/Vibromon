@@ -11,8 +11,11 @@
 Готово,Блок синхронизации выборки,vibromon/acquisition.py,ЛР2
 Готово,Скользящие средние EMA/SMA и КИХ-фильтр,vibromon/filters.py,ЛР2
 Готово,Модель АЦП: дискретизация и квантование,vibromon/adc.py,ЛР3
+Готово,Проверка теоремы Котельникова (наложение спектров),scripts/experiments.py; SystemConfig.validate(),ЛР3
+Готово,Спектральный анализ (БПФ) до и после фильтра,scripts/experiments.py,ЛР3
+Готово,"Доработка блоков приёма, буфера и дискретизации (пакеты по 32)","vibromon/acquisition.py, vibromon/pipeline.py",ЛР3
 Готово,Визуализация и эксперименты,scripts/experiments.py,ЛР3
 Готово,Создание схемы БД драйвером SQLite,vibromon/storage.py,ЛР4
 Готово,Блок защиты: AES-256-GCM + scrypt,vibromon/crypto.py,ЛР4
 Готово,Запись и чтение из БД,Repository.save_measurements / read_measurements,ЛР4
-Готово,Модульные тесты,tests/test_vibromon.py,ЛР4
+Готово,Модульные тесты,"tests/test_lr2.py, test_lr3.py, test_lr4.py",ЛР4

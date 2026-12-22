@@ -1,24 +1,32 @@
 sequenceDiagram
-  autonumber
   actor O as Оператор
   participant M as main.py
+  participant R as Repository
+  participant D as SQLite
+  participant P as pipeline
   participant A as Acquirer
   participant S as Датчик + АЦП
   participant B as RingBuffer
-  participant F as Фильтр (КИХ)
-  participant R as Repository
-  participant D as SQLite
+  participant F as КИХ-фильтр
   O->>M: запуск (вариант, fs, пароль)
-  M->>A: run(n)
+  M->>M: проверка параметров (validate)
+  M->>R: Repository(БД, пароль)
+  R->>D: соль, параметры scrypt, key_check
+  R-->>M: пароль верен
+  M->>P: acquire_and_process(cfg)
+  P->>A: run(n, consumer, 32)
   loop каждые 1/fs секунд
     A->>S: read(t_n), quantize()
     S-->>A: code, value
     A->>B: push(Sample)
+    opt накоплено 32 отсчёта
+      A->>B: pop_all()
+      A->>P: consumer(пакет)
+      P->>F: update() для каждого отсчёта
+    end
   end
-  M->>B: pop_all()
-  B-->>M: отсчёты
-  M->>F: apply(отсчёты)
-  F-->>M: отфильтрованный сигнал
+  P->>P: подбор N и EMA, оценка СКО
+  P-->>M: результат
   M->>R: save_measurements()
   R->>R: encrypt_float() для каждого значения
   R->>D: INSERT (одна транзакция)
@@ -26,4 +34,4 @@ sequenceDiagram
   R->>D: SELECT
   D-->>R: шифртексты
   R-->>M: расшифрованные значения
-  M-->>O: результат, графики
+  M-->>O: итоги: СКО, число записанных отсчётов, совпадение

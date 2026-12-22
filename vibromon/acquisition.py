@@ -5,11 +5,17 @@
 отдельных итераций не накапливаются (нет «уплывания» частоты выборки).
 Часы подменяемые: SimulatedClock — для быстрых экспериментов,
 RealClock — для работы в реальном времени.
+
+Приём и обработка развязаны кольцевым буфером: приём кладёт в него каждый
+отсчёт, а потребитель (consumer) забирает накопившиеся отсчёты пакетами
+по batch_size штук, как обработчик прерывания DMA «половина/весь буфер»
+в микроконтроллере.
 """
 import time
 
 import numpy as np
 
+from .adc import ADC
 from .buffer import Sample
 
 
@@ -49,10 +55,21 @@ class Acquirer:
         self.clock = clock or SimulatedClock()
         self.jitter = []          # фактическое время опроса минус плановое
 
-    def run(self, n_samples):
+    def run(self, n_samples, consumer=None, batch_size=32):
+        """Принять n_samples отсчётов.
+
+        consumer(список отсчётов) вызывается каждый раз, когда в буфере
+        накопилось batch_size отсчётов, и в конце для остатка.
+        Без consumer отсчёты остаются в буфере (их забирают pop_all()).
+        """
+        if batch_size < 1:
+            raise ValueError("batch_size >= 1")
+        self.jitter = []
         t0 = self.clock.now()
-        for n in range(n_samples):
-            planned = t0 + n / self.fs
+        schedule = ADC.sample_times(self.fs, n_samples / self.fs, t0)   # t_n = t0 + n / fs
+        self.batches = 0
+        for n, planned in enumerate(schedule):
+            planned = float(planned)
             self.clock.sleep_until(planned)
             actual = self.clock.now()
             self.jitter.append(actual - planned)
@@ -60,6 +77,12 @@ class Acquirer:
             code = int(self.adc.quantize(volts))
             value = float(self.conditioner.to_units(self.adc.code_to_volts(code)))
             self.buffer.push(Sample(seq=n, t=planned, code=code, value=value))
+            if consumer is not None and len(self.buffer) >= batch_size:
+                consumer(self.buffer.pop_all())
+                self.batches += 1
+        if consumer is not None and len(self.buffer):
+            consumer(self.buffer.pop_all())
+            self.batches += 1
         return self.buffer
 
     def max_jitter(self):

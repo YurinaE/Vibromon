@@ -1,12 +1,19 @@
 classDiagram
-  direction LR
+  direction TB
   class SystemConfig {
     +int variant
     +float fs_hz
     +int adc_bits
     +float duration_s
-    +amplitudes()
-    +frequencies()
+    +int buffer_size
+    +int batch_size
+    +tuple amplitudes
+    +tuple frequencies
+    +validate() list
+  }
+  class pipeline {
+    <<module>>
+    +acquire_and_process(cfg, clock) AcquisitionResult
   }
   class HarmonicVibrationSensor {
     +ndarray A
@@ -26,6 +33,20 @@ classDiagram
     +float lsb
     +quantize(volts) int
     +code_to_volts(code)
+    +sample_times(fs, duration)$
+  }
+  class Clock {
+    <<interface, неявный>>
+    +now() float
+    +sleep_until(t)
+  }
+  class SimulatedClock
+  class RealClock
+  class Sample {
+    +int seq
+    +float t
+    +int code
+    +float value
   }
   class RingBuffer {
     +int capacity
@@ -35,16 +56,19 @@ classDiagram
   }
   class Acquirer {
     +float fs
-    +run(n_samples)
+    +int batches
+    +run(n_samples, consumer, batch_size)
     +max_jitter()
   }
   class EMA {
     +int n
     +float alpha
+    +update(p)
     +apply(x)
   }
   class FIRFilter {
     +ndarray b
+    +update(x)
     +apply(x)
     +frequency_response(fs)
   }
@@ -53,18 +77,26 @@ classDiagram
     +decrypt_float(blob, aad) float
   }
   class Repository {
+    +Connection conn
+    +ValueCipher cipher
     +add_user()
+    +add_address()
     +add_platform()
     +add_sensor()
     +start_run()
     +save_measurements(run_id, rows)
     +read_measurements(run_id)
   }
+  pipeline ..> SystemConfig : параметры
+  pipeline --> Acquirer : запускает
+  pipeline --> FIRFilter : пакеты из буфера
+  pipeline --> EMA : подбор N
   Acquirer --> HarmonicVibrationSensor : опрашивает
   Acquirer --> SignalConditioner
   Acquirer --> ADC
-  Acquirer --> RingBuffer : пишет
+  Acquirer --> Clock
+  Acquirer --> RingBuffer : push / pop_all
+  RingBuffer o-- Sample
+  Clock <|.. SimulatedClock
+  Clock <|.. RealClock
   Repository *-- ValueCipher
-  SystemConfig <.. Acquirer
-  EMA ..> RingBuffer : читает
-  FIRFilter ..> RingBuffer : читает

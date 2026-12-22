@@ -19,6 +19,13 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 KDF_PARAMS = {"n": 2 ** 14, "r": 8, "p": 1}
 NONCE_LEN = 12
 KEY_CHECK_PLAINTEXT = b"vibromon-key-check"
+MIN_PASSPHRASE_LEN = 8
+
+
+def check_passphrase(passphrase: str) -> None:
+    """Проверка парольной фразы, вводимой пользователем: не короче MIN_PASSPHRASE_LEN символов."""
+    if len(passphrase) < MIN_PASSPHRASE_LEN:
+        raise ValueError(f"парольная фраза должна быть не короче {MIN_PASSPHRASE_LEN} символов")
 
 
 class DecryptionError(Exception):

@@ -10,17 +10,18 @@ digraph UC {
     label="Система мониторинга вибрации"; fontsize=14; style=rounded; color="#555555";
     node [shape=ellipse, style=solid, width=2.6];
     uc1 [label="Просмотреть графики\nвибрации"];
-    uc2 [label="Получить отчёт\nпо сессии записи"];
+    uc2 [label="Получить отчёт\nпо сессии записи", style=dashed, color="#777777", fontcolor="#555555"];
     uc3 [label="Запустить сессию\nзаписи"];
     uc4 [label="Настроить параметры\n(fs, разрядность, фильтр)"];
     uc5 [label="Подобрать N для EMA\nпо истории"];
     uc6 [label="Принять и оцифровать\nсигнал"];
     uc7 [label="Обработать сигнал\n(EMA / КИХ)"];
     uc8 [label="Зашифровать и\nсохранить в БД"];
-    uc9 [label="Управлять пользователями,\nплощадками, датчиками"];
-    uc10 [label="Сменить парольную\nфразу БД"];
+    uc9 [label="Управлять пользователями,\nплощадками, датчиками", style=dashed, color="#777777", fontcolor="#555555"];
+    uc10 [label="Сменить парольную\nфразу БД", style=dashed, color="#777777", fontcolor="#555555"];
     {rank=same; uc6; uc7; uc8}
   }
+  note [shape=note, fontsize=11, label="Пунктиром — варианты использования,\nзапланированные на следующие этапы\n(в ЛР 2–4 не реализованы)"];
   op -> uc1; op -> uc2; op -> uc3;
   eng -> uc3; eng -> uc4; eng -> uc5; eng -> uc1;
   adm -> uc9; adm -> uc10;
